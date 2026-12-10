@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lost & Found Community</title>
+<style>
+:root{--navy:#172554;--blue:#2563eb;--bg:#f4f7fb;--ink:#172033;--muted:#64748b;--line:#e2e8f0;--green:#15803d}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#172554,#2563eb);color:white;padding:22px max(20px,calc((100% - 1100px)/2));}
+header h1{margin:0;font-size:26px}header p{margin:7px 0 0;color:#dbeafe}
+main{max-width:1100px;margin:24px auto;padding:0 18px;display:grid;grid-template-columns:340px 1fr;gap:20px}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 5px 18px #0f172a0a}
+h2{font-size:18px;margin:0 0 16px}.field{margin-bottom:12px}label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;background:white}
+textarea{min-height:78px;resize:vertical}button{border:0;border-radius:9px;padding:11px 15px;background:var(--blue);color:white;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(.94)}button.secondary{background:#eaf0ff;color:#1d4ed8}button.danger{background:#fee2e2;color:#991b1b}button.success{background:#dcfce7;color:#166534}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.feed-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.post{border:1px solid var(--line);border-radius:13px;padding:15px;margin-bottom:13px;display:grid;grid-template-columns:112px 1fr;gap:14px}
+.post img{width:112px;height:112px;object-fit:cover;border-radius:10px;background:#e2e8f0}
+.post h3{margin:0 0 6px;font-size:17px}.meta{font-size:12px;color:var(--muted);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:5px 8px;border-radius:20px;margin-right:5px;background:#fee2e2;color:#991b1b}
+.tag.found{background:#dcfce7;color:#166534}.tag.done{background:#e2e8f0;color:#475569}
+.post p{margin:7px 0;font-size:14px;line-height:1.4}.replybox{margin-top:10px;display:flex;gap:7px}.replybox input{flex:1;min-width:0}
+.replies{font-size:13px;color:#334155;background:#f8fafc;padding:8px 10px;border-radius:8px;margin-top:8px}
+.empty{text-align:center;color:var(--muted);padding:35px 10px}
+.small{font-size:12px;color:var(--muted);line-height:1.5}
+#notice{margin-top:10px;color:var(--green);font-size:13px}
+@media(max-width:800px){main{grid-template-columns:1fr}header{padding:20px} .post{grid-template-columns:84px 1fr}.post img{width:84px;height:84px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔎 Lost & Found Community</h1>
+  <p>Help your neighbourhood find what is lost and return what is found.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Report an Item</h2>
+    <form id="itemForm">
+      <div class="field"><label for="person">Your name</label><input id="person" placeholder="Enter your name" required></div>
+      <div class="field"><label for="community">Community / Colony</label><input id="community" placeholder="e.g. Green Park Colony" required></div>
+      <div class="field"><label for="kind">Post type</label><select id="kind"><option value="LOST">I lost something</option><option value="FOUND">I found something</option></select></div>
+      <div class="field"><label for="item">Item name</label><input id="item" placeholder="e.g. Black Honda bike" required></div>
+      <div class="field"><label for="category">Category</label><select id="category"><option>Vehicle</option><option>Mobile</option><option>Wallet / Purse</option><option>Keys</option><option>Documents</option><option>Pets</option><option>Other</option></select></div>
+      <div class="field"><label for="place">Location</label><input id="place" placeholder="Where was it lost / found?" required></div>
+      <div class="field"><label for="details">Description</label><textarea id="details" placeholder="Add identifying details..."></textarea></div>
+      <div class="field"><label for="photo">Photo (optional)</label><input id="photo" type="file" accept="image/*"></div>
+      <button type="submit" style="width:100%">Publish to Community</button>
+      <div id="notice"></div>
+    </form>
+    <p class="small">Demo note: posts are saved in this browser on this laptop. This version does not yet sync to other people's devices.</p>
+  </section>
+  <section class="card">
+    <div class="feed-head">
+      <div><h2 style="margin-bottom:4px">Community Feed</h2><div class="small">Search posts from your community</div></div>
+      <button class="secondary" id="clearSearch" type="button">Clear</button>
+    </div>
+    <div class="field"><input id="search" placeholder="Search item, colony or location..."></div>
+    <div id="feed"></div>
+  </section>
+</main>
+<script>
+const KEY='lostFoundCommunityPosts_v1';
+let posts=JSON.parse(localStorage.getItem(KEY)||'[]');
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(posts));render()}
+function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ const q=$('search').value.toLowerCase().trim();
+ const filtered=posts.filter(p=>[p.item,p.community,p.place,p.category,p.details,p.person].join(' ').toLowerCase().includes(q));
+ $('feed').innerHTML=filtered.length?filtered.slice().reverse().map(p=>`
+ <article class="post">
+   <img src="${p.photo||'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%23e2e8f0%22/%3E%3Ctext x=%2250%25%22 y=%2253%25%22 text-anchor=%22middle%22 font-size=%2230%22%3E📦%3C/text%3E%3C/svg%3E'}" alt="Item photo">
+   <div>
+     <h3>${safe(p.item)}</h3>
+     <span class="tag ${p.kind==='FOUND'?'found':''}">${p.kind}</span>
+     <span class="tag ${p.resolved?'done':''}">${p.resolved?'RESOLVED':'OPEN'}</span>
+     <div class="meta">${safe(p.category)} · ${safe(p.community)} · ${safe(p.date)}</div>
+     <p><b>Location:</b> ${safe(p.place)}</p>
+     <p>${safe(p.details)}</p>
+     <div class="meta">Posted by ${safe(p.person)}</div>
+     ${p.replies.map(r=>`<div class="replies"><b>${safe(r.name)}:</b> ${safe(r.message)}</div>`).join('')}
+     <div class="replybox"><input id="reply-${p.id}" placeholder="Write a reply / contact message"><button onclick="reply('${p.id}')">Reply</button></div>
+     <div class="actions" style="margin-top:8px">
+       <button class="success" onclick="resolvePost('${p.id}')">${p.resolved?'Reopen':'Mark resolved'}</button>
+       <button class="danger" onclick="deletePost('${p.id}')">Delete</button>
+     </div>
+   </div>
+ </article>`).join(''):'<div class="empty">No posts yet. Add the first lost or found item!</div>';
+}
+$('itemForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const file=$('photo').files[0];let photo='';
+ if(file){if(file.size>900000){alert('Please choose an image smaller than 900 KB.');return}
+  photo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
+ const post={id:String(Date.now()),person:$('person').value.trim(),community:$('community').value.trim(),kind:$('kind').value,item:$('item').value.trim(),category:$('category').value,place:$('place').value.trim(),details:$('details').value.trim(),photo,date:new Date().toLocaleString(),resolved:false,replies:[]};
+ posts.push(post);save();e.target.reset();$('notice').textContent='Your post was published on this device.';setTimeout(()=>$('notice').textContent='',3000);
+});
+function reply(id){const p=posts.find(x=>x.id===id);const input=$('reply-'+id);if(!p||!input.value.trim())return;const name=prompt('Enter your name to send this reply:');if(!name)return;p.replies.push({name:name.trim(),message:input.value.trim()});save()}
+function resolvePost(id){const p=posts.find(x=>x.id===id);if(p){p.resolved=!p.resolved;save()}}
+function deletePost(id){if(confirm('Delete this post?')){posts=posts.filter(p=>p.id!==id);save()}}
+$('search').addEventListener('input',render);
+$('clearSearch').addEventListener('click',()=>{$('search').value='';render()});
+render();
+</script>
+</body>
+</html>
